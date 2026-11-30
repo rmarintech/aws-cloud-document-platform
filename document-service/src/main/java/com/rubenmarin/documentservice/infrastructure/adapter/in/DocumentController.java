@@ -1,7 +1,9 @@
 package com.rubenmarin.documentservice.infrastructure.adapter.in;
 
 import com.rubenmarin.documentservice.application.model.DocumentContent;
+import com.rubenmarin.documentservice.application.model.DocumentMetadata;
 import com.rubenmarin.documentservice.application.port.in.DownloadDocumentUseCase;
+import com.rubenmarin.documentservice.application.port.in.GetDocumentMetadataUseCase;
 import com.rubenmarin.documentservice.application.port.in.UploadDocumentUseCase;
 import com.rubenmarin.documentservice.infrastructure.adapter.in.interceptor.DocumentStreamingInterceptor;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,17 +28,29 @@ public class DocumentController {
     private static final Logger log = LoggerFactory.getLogger(DocumentController.class);
     private final UploadDocumentUseCase uploadDocumentUseCase;
     private final DownloadDocumentUseCase downloadDocumentUseCase;
+    private final GetDocumentMetadataUseCase getDocumentMetadataUseCase;
 
-    public DocumentController(UploadDocumentUseCase uploadDocumentUseCase,
-                              DownloadDocumentUseCase downloadDocumentUseCase) {
+    public DocumentController(
+            UploadDocumentUseCase uploadDocumentUseCase,
+            DownloadDocumentUseCase downloadDocumentUseCase,
+            GetDocumentMetadataUseCase getDocumentMetadataUseCase) {
         this.uploadDocumentUseCase = uploadDocumentUseCase;
         this.downloadDocumentUseCase = downloadDocumentUseCase;
+        this.getDocumentMetadataUseCase = getDocumentMetadataUseCase;
     }
 
+    @GetMapping("/metadata")
+    public ResponseEntity<DocumentMetadata> getMetadataDocument(@RequestParam("key") String key ) {
+        DocumentMetadata documentMetadata = getDocumentMetadataUseCase.getMetadata(key);
+
+        return ResponseEntity.ok()
+                .body(documentMetadata);
+
+    }
+
+
     @GetMapping
-    public ResponseEntity<StreamingResponseBody> downloadDocument(
-            @RequestParam("key") String key,
-            HttpServletRequest request) {
+    public ResponseEntity<StreamingResponseBody> downloadDocument(@RequestParam("key") String key, HttpServletRequest request) {
 
         DocumentContent documentContent = downloadDocumentUseCase.download(key);
         try {

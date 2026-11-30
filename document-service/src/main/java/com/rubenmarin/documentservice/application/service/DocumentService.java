@@ -1,7 +1,9 @@
 package com.rubenmarin.documentservice.application.service;
 
 import com.rubenmarin.documentservice.application.model.DocumentContent;
+import com.rubenmarin.documentservice.application.model.DocumentMetadata;
 import com.rubenmarin.documentservice.application.port.in.DownloadDocumentUseCase;
+import com.rubenmarin.documentservice.application.port.in.GetDocumentMetadataUseCase;
 import com.rubenmarin.documentservice.application.port.in.UploadDocumentUseCase;
 import com.rubenmarin.documentservice.application.port.out.DocumentStoragePort;
 import org.slf4j.Logger;
@@ -10,7 +12,7 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStream;
 import java.util.UUID;
 
-public class DocumentService implements UploadDocumentUseCase, DownloadDocumentUseCase {
+public class DocumentService implements UploadDocumentUseCase, DownloadDocumentUseCase, GetDocumentMetadataUseCase {
 
 
     private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
@@ -23,7 +25,6 @@ public class DocumentService implements UploadDocumentUseCase, DownloadDocumentU
 
     @Override
     public String upload(String filename, String contentType, long contentLength, InputStream content) {
-
         String key = "documents/" + UUID.randomUUID() + "/" + filename;
         log.info("Uploading document: {}", key);
 
@@ -34,8 +35,13 @@ public class DocumentService implements UploadDocumentUseCase, DownloadDocumentU
 
     @Override
     public DocumentContent download(String key) {
-
         log.info("Downloading document: {}", key);
         return documentStoragePort.download(key);
+    }
+
+    @Override
+    public DocumentMetadata getMetadata(String key) {
+        log.info("Retrieving document metadata: {}", key);
+        return documentStoragePort.getMetadata(key);
     }
 }

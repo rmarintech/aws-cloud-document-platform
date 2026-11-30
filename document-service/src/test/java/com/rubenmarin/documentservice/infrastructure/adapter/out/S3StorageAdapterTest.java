@@ -1,6 +1,7 @@
 package com.rubenmarin.documentservice.infrastructure.adapter.out;
 
 import com.rubenmarin.documentservice.application.model.DocumentContent;
+import com.rubenmarin.documentservice.application.model.DocumentMetadata;
 import com.rubenmarin.documentservice.infrastructure.config.AwsProperties;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +17,7 @@ import software.amazon.awssdk.services.s3.model.*;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 
 
 class S3StorageAdapterTest {
@@ -201,5 +203,72 @@ class S3StorageAdapterTest {
 
         Mockito.verify(s3Client, Mockito.times(1))
                 .getObject(Mockito.any(GetObjectRequest.class));
+    }
+
+    @Test
+    void shouldRetrieveDocumentMetadataSuccessfully() {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+        String contentType = "application/pdf";
+        long contentLength = 1024L;
+        Instant lastModified = Instant.parse("2026-11-30T10:00:00Z");
+        String eTag = "test-etag";
+
+        HeadObjectResponse response = HeadObjectResponse.builder()
+                .contentType(contentType)
+                .contentLength(contentLength)
+                .lastModified(lastModified)
+                .eTag(eTag)
+                .build();
+
+        Mockito.when(s3Client.headObject(Mockito.any(HeadObjectRequest.class)))
+                .thenReturn(response);
+
+        // When
+        DocumentMetadata metadata = s3StorageAdapter.getMetadata(key);
+
+        // Then
+        Assertions.assertEquals(key, metadata.key());
+        Assertions.assertEquals(contentType, metadata.contentType());
+        Assertions.assertEquals(contentLength, metadata.contentLength());
+        Assertions.assertEquals(lastModified, metadata.lastModified());
+        Assertions.assertEquals(eTag, metadata.eTag());
+
+        ArgumentCaptor<HeadObjectRequest> requestCaptor = ArgumentCaptor.forClass(HeadObjectRequest.class);
+
+        Mockito.verify(s3Client, Mockito.times(1)).headObject(requestCaptor.capture());
+
+        HeadObjectRequest request = requestCaptor.getValue();
+
+        Assertions.assertEquals(BUCKET, request.bucket());
+        Assertions.assertEquals(key, request.key());
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenS3MetadataRetrievalFails() {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+
+        S3Exception exception = Mockito.mock(S3Exception.class);
+
+        Mockito.when(exception.statusCode()).thenReturn(404);
+
+        Mockito.when(s3Client.headObject(Mockito.any(HeadObjectRequest.class)))
+                .thenThrow(exception);
+
+        // When
+        S3Exception result = Assertions.assertThrows(
+                S3Exception.class,
+                () -> s3StorageAdapter.getMetadata(key)
+        );
+
+        // Then
+        Assertions.assertSame(exception, result);
+        Assertions.assertEquals(404, result.statusCode());
+
+        Mockito.verify(s3Client, Mockito.times(1))
+                .headObject(Mockito.any(HeadObjectRequest.class));
     }
 }

@@ -2,6 +2,7 @@
 package com.rubenmarin.documentservice.infrastructure.adapter.out;
 
 import com.rubenmarin.documentservice.application.model.DocumentContent;
+import com.rubenmarin.documentservice.application.model.DocumentMetadata;
 import com.rubenmarin.documentservice.infrastructure.config.AwsProperties;
 import com.rubenmarin.documentservice.support.LocalStackTestSupport;
 import org.junit.jupiter.api.AfterAll;
@@ -15,6 +16,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -120,6 +122,52 @@ class S3StorageAdapterIntegrationTest {
         NoSuchKeyException exception = Assertions.assertThrows(
                 NoSuchKeyException.class,
                 () -> s3StorageAdapter.download(key)
+        );
+
+        // Then
+        Assertions.assertEquals(404, exception.statusCode());
+    }
+
+    @Test
+    void shouldRetrieveDocumentMetadataFromS3() {
+
+        // Given
+        String key = "documents/" + UUID.randomUUID() + "/invoice.pdf";
+        String contentType = "application/pdf";
+
+        byte[] data = "Integration test document"
+                .getBytes(StandardCharsets.UTF_8);
+
+        s3StorageAdapter.upload(
+                key,
+                contentType,
+                data.length,
+                new ByteArrayInputStream(data)
+        );
+
+        // When
+        DocumentMetadata metadata = s3StorageAdapter.getMetadata(key);
+
+        // Then
+        Assertions.assertEquals(key, metadata.key());
+        Assertions.assertEquals(contentType, metadata.contentType());
+        Assertions.assertEquals(data.length, metadata.contentLength());
+
+        Assertions.assertNotNull(metadata.lastModified());
+        Assertions.assertNotNull(metadata.eTag());
+        Assertions.assertFalse(metadata.eTag().isBlank());
+    }
+
+    @Test
+    void shouldFailWhenRetrievingMetadataOfNonexistentDocument() {
+
+        // Given
+        String key = "documents/" + UUID.randomUUID() + "/nonexistent.pdf";
+
+        // When
+        S3Exception exception = Assertions.assertThrows(
+                S3Exception.class,
+                () -> s3StorageAdapter.getMetadata(key)
         );
 
         // Then

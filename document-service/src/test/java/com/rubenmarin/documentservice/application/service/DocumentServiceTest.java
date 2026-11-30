@@ -1,6 +1,7 @@
 package com.rubenmarin.documentservice.application.service;
 
 import com.rubenmarin.documentservice.application.model.DocumentContent;
+import com.rubenmarin.documentservice.application.model.DocumentMetadata;
 import com.rubenmarin.documentservice.application.port.out.DocumentStoragePort;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,6 +11,7 @@ import org.mockito.Mockito;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.time.Instant;
 
 
 class DocumentServiceTest {
@@ -159,7 +161,7 @@ class DocumentServiceTest {
         // Given
         String key = "documents/123/invoice.pdf";
 
-        RuntimeException expectedException =                new RuntimeException("Error downloading document");
+        RuntimeException expectedException = new RuntimeException("Error downloading document");
 
         Mockito.when(documentStoragePort.download(key))
                 .thenThrow(expectedException);
@@ -175,4 +177,56 @@ class DocumentServiceTest {
 
         Mockito.verify(documentStoragePort).download(key);
     }
+
+    @Test
+    void shouldRetrieveDocumentMetadataSuccessfully() {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+
+        DocumentMetadata expectedMetadata = new DocumentMetadata(
+                key,
+                "application/pdf",
+                1024L,
+                Instant.parse("2026-11-30T10:00:00Z"),
+                "test-etag"
+        );
+
+        Mockito.when(documentStoragePort.getMetadata(key))
+                .thenReturn(expectedMetadata);
+
+        // When
+        DocumentMetadata actualMetadata = documentService.getMetadata(key);
+
+        // Then
+        Assertions.assertSame(expectedMetadata, actualMetadata);
+
+        Mockito.verify(documentStoragePort, Mockito.times(1))
+                .getMetadata(key);
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenMetadataRetrievalFails() {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+
+        RuntimeException expectedException = new RuntimeException("Error retrieving document metadata");
+
+        Mockito.when(documentStoragePort.getMetadata(key))
+                .thenThrow(expectedException);
+
+        // When
+        RuntimeException actualException = Assertions.assertThrows(
+                RuntimeException.class,
+                () -> documentService.getMetadata(key)
+        );
+
+        // Then
+        Assertions.assertSame(expectedException, actualException);
+
+        Mockito.verify(documentStoragePort, Mockito.times(1))
+                .getMetadata(key);
+    }
+
 }

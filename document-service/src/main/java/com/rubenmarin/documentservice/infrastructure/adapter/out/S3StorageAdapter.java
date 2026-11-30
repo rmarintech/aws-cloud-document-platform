@@ -1,6 +1,7 @@
 package com.rubenmarin.documentservice.infrastructure.adapter.out;
 
 import com.rubenmarin.documentservice.application.model.DocumentContent;
+import com.rubenmarin.documentservice.application.model.DocumentMetadata;
 import com.rubenmarin.documentservice.application.port.out.DocumentStoragePort;
 import com.rubenmarin.documentservice.infrastructure.config.AwsProperties;
 import org.slf4j.Logger;
@@ -8,14 +9,10 @@ import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.GetObjectRequest;
-import software.amazon.awssdk.services.s3.model.GetObjectResponse;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import software.amazon.awssdk.services.s3.model.PutObjectResponse;
+import software.amazon.awssdk.services.s3.model.*;
 
 import java.io.InputStream;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.time.Instant;
 
 public class S3StorageAdapter implements DocumentStoragePort {
 
@@ -78,5 +75,29 @@ public class S3StorageAdapter implements DocumentStoragePort {
         log.info("Downloading {} / {} ", bucket, key);
 
         return documentContent;
+    }
+
+    @Override
+    public DocumentMetadata getMetadata(String key) {
+
+        String bucket = awsProperties.s3().bucket();
+
+        HeadObjectRequest headObjectRequest = HeadObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .build();
+
+        HeadObjectResponse headObjectResponse = s3Client.headObject(headObjectRequest);
+
+        String contentType = headObjectResponse.contentType();
+        long contentLength = headObjectResponse.contentLength();
+        Instant lastModified = headObjectResponse.lastModified();
+        String eTag = headObjectResponse.eTag();
+
+        DocumentMetadata documentMetadata = new DocumentMetadata(key, contentType, contentLength, lastModified, eTag);
+
+        log.info("Retrieved document metadata: bucket={}, key={}", bucket, key);
+
+        return documentMetadata;
     }
 }

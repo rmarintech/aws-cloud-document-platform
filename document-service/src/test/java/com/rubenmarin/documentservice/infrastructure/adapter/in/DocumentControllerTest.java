@@ -1,7 +1,9 @@
 package com.rubenmarin.documentservice.infrastructure.adapter.in;
 
 import com.rubenmarin.documentservice.application.model.DocumentContent;
+import com.rubenmarin.documentservice.application.model.DocumentMetadata;
 import com.rubenmarin.documentservice.application.port.in.DownloadDocumentUseCase;
+import com.rubenmarin.documentservice.application.port.in.GetDocumentMetadataUseCase;
 import com.rubenmarin.documentservice.application.port.in.UploadDocumentUseCase;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +27,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 
 @ExtendWith(MockitoExtension.class)
 class DocumentControllerTest {
@@ -39,6 +42,9 @@ class DocumentControllerTest {
     @Mock
     private DownloadDocumentUseCase downloadDocumentUseCase;
 
+    @Mock
+    private GetDocumentMetadataUseCase getDocumentMetadataUseCase;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -46,7 +52,8 @@ class DocumentControllerTest {
 
         DocumentController documentController = new DocumentController(
                 uploadDocumentUseCase,
-                downloadDocumentUseCase
+                downloadDocumentUseCase,
+                getDocumentMetadataUseCase
         );
 
         mockMvc = MockMvcBuilders
@@ -248,4 +255,47 @@ class DocumentControllerTest {
                     Assertions.assertEquals("invoice.pdf", contentDisposition.getFilename());
                 });
     }
+
+    @Test
+    void shouldRetrieveDocumentMetadataSuccessfully() throws Exception {
+
+        // Given
+        DocumentMetadata documentMetadata = new DocumentMetadata(
+                DOCUMENT_KEY,
+                "application/pdf",
+                1024L,
+                Instant.parse("2026-11-30T10:00:00Z"),
+                "test-etag"
+        );
+
+        Mockito.when(getDocumentMetadataUseCase.getMetadata(DOCUMENT_KEY))
+                .thenReturn(documentMetadata);
+
+        // When & Then
+        mockMvc.perform(
+                        MockMvcRequestBuilders.get("/api/v1/documents/metadata")
+                                .param("key", DOCUMENT_KEY)
+                )
+                .andExpect(MockMvcResultMatchers.status().isOk())
+                .andExpect(MockMvcResultMatchers.content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.key").value(DOCUMENT_KEY))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.contentType").value("application/pdf"))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.contentLength").value(1024))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.lastModified").exists())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.eTag").value("test-etag"));
+
+        Mockito.verify(getDocumentMetadataUseCase, Mockito.times(1))
+                .getMetadata(DOCUMENT_KEY);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenMetadataKeyIsMissing() throws Exception {
+
+        // When & Then
+        mockMvc.perform(MockMvcRequestBuilders.get("/api/v1/documents/metadata"))
+                .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+        Mockito.verifyNoInteractions(getDocumentMetadataUseCase);
+    }
+
 }
