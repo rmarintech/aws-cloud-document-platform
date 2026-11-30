@@ -1,5 +1,6 @@
 package com.rubenmarin.documentservice.application.service;
 
+import com.rubenmarin.documentservice.application.model.DocumentContent;
 import com.rubenmarin.documentservice.application.port.out.DocumentStoragePort;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -124,5 +125,54 @@ class DocumentServiceTest {
                 Mockito.eq((long) data.length),
                 Mockito.same(content)
         );
+    }
+
+    @Test
+    void shouldDownloadDocumentSuccessfully() {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+
+        InputStream content = Mockito.mock(InputStream.class);
+
+        DocumentContent expectedDocument = new DocumentContent(
+                content,
+                "application/pdf",
+                1024L
+        );
+
+        Mockito.when(documentStoragePort.download(key))
+                .thenReturn(expectedDocument);
+
+        // When
+        DocumentContent actualDocument = documentService.download(key);
+
+        // Then
+        Assertions.assertSame(expectedDocument, actualDocument);
+
+        Mockito.verify(documentStoragePort).download(key);
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenDownloadFails() {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+
+        RuntimeException expectedException =                new RuntimeException("Error downloading document");
+
+        Mockito.when(documentStoragePort.download(key))
+                .thenThrow(expectedException);
+
+        // When
+        RuntimeException actualException = Assertions.assertThrows(
+                RuntimeException.class,
+                () -> documentService.download(key)
+        );
+
+        // Then
+        Assertions.assertSame(expectedException, actualException);
+
+        Mockito.verify(documentStoragePort).download(key);
     }
 }

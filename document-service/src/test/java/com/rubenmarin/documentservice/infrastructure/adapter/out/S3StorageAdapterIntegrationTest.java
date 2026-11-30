@@ -1,6 +1,7 @@
 
 package com.rubenmarin.documentservice.infrastructure.adapter.out;
 
+import com.rubenmarin.documentservice.application.model.DocumentContent;
 import com.rubenmarin.documentservice.infrastructure.config.AwsProperties;
 import com.rubenmarin.documentservice.support.LocalStackTestSupport;
 import org.junit.jupiter.api.AfterAll;
@@ -13,9 +14,12 @@ import org.testcontainers.localstack.LocalStackContainer;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 @Testcontainers
 class S3StorageAdapterIntegrationTest {
@@ -26,7 +30,7 @@ class S3StorageAdapterIntegrationTest {
     private static final LocalStackContainer localStack = LocalStackTestSupport.createContainer();
 
     private static S3Client s3Client;
-    private static S3StorageAdapter adapter;
+    private static S3StorageAdapter s3StorageAdapter;
 
     @BeforeAll
     static void setUp() {
@@ -41,7 +45,7 @@ class S3StorageAdapterIntegrationTest {
                         .build()
         );
 
-        adapter = new S3StorageAdapter(s3Client, properties);
+        s3StorageAdapter = new S3StorageAdapter(s3Client, properties);
     }
 
     @AfterAll
@@ -61,7 +65,7 @@ class S3StorageAdapterIntegrationTest {
         byte[] originalContent = "Test document stored in S3".getBytes(StandardCharsets.UTF_8);
 
         // When
-        adapter.upload(
+        s3StorageAdapter.upload(
                 key,
                 contentType,
                 originalContent.length,
@@ -77,5 +81,48 @@ class S3StorageAdapterIntegrationTest {
         byte[] storedContent = s3Client.getObjectAsBytes(request).asByteArray();
 
         Assertions.assertArrayEquals(originalContent, storedContent);
+    }
+
+    @Test
+    void shouldDownloadDocumentFromS3() throws IOException {
+
+        // Given
+        String key = "documents/" + UUID.randomUUID() + "/invoice.pdf";
+        String contentType = "application/pdf";
+
+        byte[] expectedContent =
+                "Integration test document".getBytes(StandardCharsets.UTF_8);
+
+        s3StorageAdapter.upload(
+                key,
+                contentType,
+                expectedContent.length,
+                new ByteArrayInputStream(expectedContent)
+        );
+
+        // When
+        try (DocumentContent document = s3StorageAdapter.download(key)) {
+
+            // Then
+            Assertions.assertEquals(contentType, document.getContentType());
+            Assertions.assertEquals(expectedContent.length, document.getContentLength());
+            Assertions.assertArrayEquals(expectedContent, document.getContent().readAllBytes());
+        }
+    }
+
+    @Test
+    void shouldFailWhenDocumentDoesNotExist() {
+
+        // Given
+        String key = "documents/" + UUID.randomUUID() + "/nonexistent.pdf";
+
+        // When
+        NoSuchKeyException exception = Assertions.assertThrows(
+                NoSuchKeyException.class,
+                () -> s3StorageAdapter.download(key)
+        );
+
+        // Then
+        Assertions.assertEquals(404, exception.statusCode());
     }
 }

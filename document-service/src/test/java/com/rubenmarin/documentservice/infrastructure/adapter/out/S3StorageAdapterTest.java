@@ -1,26 +1,29 @@
 package com.rubenmarin.documentservice.infrastructure.adapter.out;
 
+import com.rubenmarin.documentservice.application.model.DocumentContent;
 import com.rubenmarin.documentservice.infrastructure.config.AwsProperties;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
+import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.PutObjectRequest;
-import software.amazon.awssdk.services.s3.model.PutObjectResponse;
-import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.*;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 
 class S3StorageAdapterTest {
 
     private S3Client s3Client;
-    private S3StorageAdapter adapter;
+    private S3StorageAdapter s3StorageAdapter;
+
+    private static final String BUCKET = "document-platform";
 
     @BeforeEach
     void setUp() {
@@ -31,10 +34,10 @@ class S3StorageAdapterTest {
                 "http://localhost:4566",
                 "test",
                 "test",
-                new AwsProperties.S3("document-platform", true)
+                new AwsProperties.S3(BUCKET, true)
         );
 
-        adapter = new S3StorageAdapter(s3Client, properties);
+        s3StorageAdapter = new S3StorageAdapter(s3Client, properties);
     }
 
     @Test
@@ -62,7 +65,7 @@ class S3StorageAdapterTest {
         )).thenReturn(response);
 
         // When
-        adapter.upload(key, contentType, data.length, new ByteArrayInputStream(data));
+        s3StorageAdapter.upload(key, contentType, data.length, new ByteArrayInputStream(data));
 
         // Then
         ArgumentCaptor<PutObjectRequest> requestCaptor = ArgumentCaptor.forClass(PutObjectRequest.class);
@@ -76,7 +79,7 @@ class S3StorageAdapterTest {
 
         PutObjectRequest request = requestCaptor.getValue();
 
-        Assertions.assertEquals("document-platform", request.bucket());
+        Assertions.assertEquals(BUCKET, request.bucket());
         Assertions.assertEquals(key, request.key());
         Assertions.assertEquals(contentType, request.contentType());
         Assertions.assertEquals((long) data.length, request.contentLength());
@@ -107,7 +110,7 @@ class S3StorageAdapterTest {
         // When
         S3Exception result = Assertions.assertThrows(
                 S3Exception.class,
-                () -> adapter.upload(
+                () -> s3StorageAdapter.upload(
                         key,
                         contentType,
                         data.length,
@@ -123,5 +126,80 @@ class S3StorageAdapterTest {
                 Mockito.any(PutObjectRequest.class),
                 Mockito.any(RequestBody.class)
         );
+    }
+
+    @Test
+    void shouldDownloadDocumentSuccessfully() throws IOException {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+        String contentType = "application/pdf";
+
+        byte[] expectedContent = "Sample document content".getBytes(StandardCharsets.UTF_8);
+
+        GetObjectResponse getObjectResponse = GetObjectResponse.builder()
+                .contentType(contentType)
+                .contentLength((long) expectedContent.length)
+                .build();
+
+        ResponseInputStream<GetObjectResponse> responseInputStream =
+                new ResponseInputStream<>(
+                        getObjectResponse,
+                        new ByteArrayInputStream(expectedContent)
+                );
+
+        Mockito.when(s3Client.getObject(Mockito.any(GetObjectRequest.class)))
+                .thenReturn(responseInputStream);
+
+        // When
+        try (DocumentContent document = s3StorageAdapter.download(key)) {
+
+            // Then
+            Assertions.assertEquals(contentType, document.getContentType());
+            Assertions.assertEquals(expectedContent.length, document.getContentLength());
+
+            Assertions.assertArrayEquals(
+                    expectedContent,
+                    document.getContent().readAllBytes()
+            );
+
+            Assertions.assertSame(responseInputStream, document.getContent());
+        }
+
+        ArgumentCaptor<GetObjectRequest> requestCaptor = ArgumentCaptor.forClass(GetObjectRequest.class);
+
+        Mockito.verify(s3Client).getObject(requestCaptor.capture());
+
+        GetObjectRequest capturedRequest = requestCaptor.getValue();
+
+        Assertions.assertEquals(BUCKET, capturedRequest.bucket());
+        Assertions.assertEquals(key, capturedRequest.key());
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenS3DownloadFails() {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+
+        S3Exception exception = Mockito.mock(S3Exception.class);
+
+        Mockito.when(exception.statusCode()).thenReturn(503);
+
+        Mockito.when(s3Client.getObject(Mockito.any(GetObjectRequest.class)))
+                .thenThrow(exception);
+
+        // When
+        S3Exception result = Assertions.assertThrows(
+                S3Exception.class,
+                () -> s3StorageAdapter.download(key)
+        );
+
+        // Then
+        Assertions.assertSame(exception, result);
+        Assertions.assertEquals(503, result.statusCode());
+
+        Mockito.verify(s3Client, Mockito.times(1))
+                .getObject(Mockito.any(GetObjectRequest.class));
     }
 }

@@ -1,6 +1,5 @@
 package com.rubenmarin.documentservice.infrastructure.config;
 
-import com.rubenmarin.documentservice.application.port.in.UploadDocumentUseCase;
 import com.rubenmarin.documentservice.application.port.out.DocumentStoragePort;
 import com.rubenmarin.documentservice.application.service.DocumentService;
 import com.rubenmarin.documentservice.infrastructure.adapter.out.S3StorageAdapter;
@@ -13,8 +12,9 @@ import software.amazon.awssdk.services.s3.S3Client;
 @Profile("local")
 public class ApplicationConfig {
 
+
     @Bean
-    public UploadDocumentUseCase uploadDocumentUseCase(DocumentStoragePort documentStoragePort) {
+    public DocumentService documentService(DocumentStoragePort documentStoragePort) {
         return new DocumentService(documentStoragePort);
     }
 

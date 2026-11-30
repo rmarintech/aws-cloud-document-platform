@@ -1,5 +1,7 @@
 package com.rubenmarin.documentservice.application.service;
 
+import com.rubenmarin.documentservice.application.model.DocumentContent;
+import com.rubenmarin.documentservice.application.port.in.DownloadDocumentUseCase;
 import com.rubenmarin.documentservice.application.port.in.UploadDocumentUseCase;
 import com.rubenmarin.documentservice.application.port.out.DocumentStoragePort;
 import org.slf4j.Logger;
@@ -8,7 +10,7 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStream;
 import java.util.UUID;
 
-public class DocumentService implements UploadDocumentUseCase {
+public class DocumentService implements UploadDocumentUseCase, DownloadDocumentUseCase {
 
 
     private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
@@ -27,5 +29,13 @@ public class DocumentService implements UploadDocumentUseCase {
 
         documentStoragePort.upload(key, contentType, contentLength, content);
         return key;
+    }
+
+
+    @Override
+    public DocumentContent download(String key) {
+
+        log.info("Downloading document: {}", key);
+        return documentStoragePort.download(key);
     }
 }

@@ -1,5 +1,7 @@
 package com.rubenmarin.documentservice.application.port.out;
 
+import com.rubenmarin.documentservice.application.model.DocumentContent;
+
 import java.io.InputStream;
 
 public interface DocumentStoragePort {
@@ -9,4 +11,7 @@ public interface DocumentStoragePort {
                 String contentType,
                 long contentLength,
                 InputStream content);
+
+
+    DocumentContent download(String key);
 }
