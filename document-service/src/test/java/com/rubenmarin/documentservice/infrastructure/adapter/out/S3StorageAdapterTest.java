@@ -1,5 +1,8 @@
 package com.rubenmarin.documentservice.infrastructure.adapter.out;
 
+import com.rubenmarin.documentservice.application.exception.DocumentNotFoundException;
+import com.rubenmarin.documentservice.application.exception.DocumentStorageException;
+import com.rubenmarin.documentservice.application.exception.DocumentStorageUnavailableException;
 import com.rubenmarin.documentservice.application.model.DocumentContent;
 import com.rubenmarin.documentservice.application.model.DocumentMetadata;
 import com.rubenmarin.documentservice.infrastructure.config.AwsProperties;
@@ -93,7 +96,7 @@ class S3StorageAdapterTest {
     }
 
     @Test
-    void shouldPropagateExceptionWhenS3UploadFails() {
+    void shouldTranslateExceptionWhenS3UploadFails() {
 
         // Given
         String key = "documents/123/invoice.pdf";
@@ -110,8 +113,8 @@ class S3StorageAdapterTest {
         )).thenThrow(exception);
 
         // When
-        S3Exception result = Assertions.assertThrows(
-                S3Exception.class,
+        DocumentStorageUnavailableException result = Assertions.assertThrowsExactly(
+                DocumentStorageUnavailableException.class,
                 () -> s3StorageAdapter.upload(
                         key,
                         contentType,
@@ -121,8 +124,8 @@ class S3StorageAdapterTest {
         );
 
         // Then
-        Assertions.assertSame(exception, result);
-        Assertions.assertEquals(503, result.statusCode());
+        Assertions.assertSame(exception, result.getCause());
+        Assertions.assertEquals("S3 operation failed: PutObject, key: " + key, result.getMessage());
 
         Mockito.verify(s3Client, Mockito.times(1)).putObject(
                 Mockito.any(PutObjectRequest.class),
@@ -179,7 +182,7 @@ class S3StorageAdapterTest {
     }
 
     @Test
-    void shouldPropagateExceptionWhenS3DownloadFails() {
+    void shouldTranslateExceptionWhenS3DownloadFails() {
 
         // Given
         String key = "documents/123/invoice.pdf";
@@ -192,14 +195,14 @@ class S3StorageAdapterTest {
                 .thenThrow(exception);
 
         // When
-        S3Exception result = Assertions.assertThrows(
-                S3Exception.class,
+        DocumentStorageUnavailableException result = Assertions.assertThrowsExactly(
+                DocumentStorageUnavailableException.class,
                 () -> s3StorageAdapter.download(key)
         );
 
         // Then
-        Assertions.assertSame(exception, result);
-        Assertions.assertEquals(503, result.statusCode());
+        Assertions.assertSame(exception, result.getCause());
+        Assertions.assertEquals("S3 operation failed: GetObject, key: " + key, result.getMessage());
 
         Mockito.verify(s3Client, Mockito.times(1))
                 .getObject(Mockito.any(GetObjectRequest.class));
@@ -246,7 +249,7 @@ class S3StorageAdapterTest {
     }
 
     @Test
-    void shouldPropagateExceptionWhenS3MetadataRetrievalFails() {
+    void shouldTranslateExceptionWhenS3MetadataRetrievalFails() {
 
         // Given
         String key = "documents/123/invoice.pdf";
@@ -259,14 +262,14 @@ class S3StorageAdapterTest {
                 .thenThrow(exception);
 
         // When
-        S3Exception result = Assertions.assertThrows(
-                S3Exception.class,
+        DocumentNotFoundException result = Assertions.assertThrowsExactly(
+                DocumentNotFoundException.class,
                 () -> s3StorageAdapter.getMetadata(key)
         );
 
         // Then
-        Assertions.assertSame(exception, result);
-        Assertions.assertEquals(404, result.statusCode());
+        Assertions.assertSame(exception, result.getCause());
+        Assertions.assertEquals("Document not found: " + key, result.getMessage());
 
         Mockito.verify(s3Client, Mockito.times(1))
                 .headObject(Mockito.any(HeadObjectRequest.class));
@@ -307,7 +310,7 @@ class S3StorageAdapterTest {
     }
 
     @Test
-    void shouldPropagateExceptionWhenS3DeleteFails() {
+    void shouldTranslateExceptionWhenS3DeleteFails() {
 
         // Given
         String key = "documents/123/invoice.pdf";
@@ -320,14 +323,14 @@ class S3StorageAdapterTest {
                 .thenThrow(exception);
 
         // When
-        S3Exception result = Assertions.assertThrows(
-                S3Exception.class,
+        DocumentStorageException result = Assertions.assertThrowsExactly(
+                DocumentStorageException.class,
                 () -> s3StorageAdapter.delete(key)
         );
 
         // Then
-        Assertions.assertSame(exception, result);
-        Assertions.assertEquals(403, result.statusCode());
+        Assertions.assertSame(exception, result.getCause());
+        Assertions.assertEquals("S3 operation failed: DeleteObject, key: " + key, result.getMessage());
 
         Mockito.verify(s3Client, Mockito.times(1))
                 .deleteObject(Mockito.any(DeleteObjectRequest.class));

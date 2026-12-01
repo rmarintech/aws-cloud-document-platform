@@ -1,6 +1,6 @@
-
 package com.rubenmarin.documentservice.infrastructure.adapter.out;
 
+import com.rubenmarin.documentservice.application.exception.DocumentNotFoundException;
 import com.rubenmarin.documentservice.application.model.DocumentContent;
 import com.rubenmarin.documentservice.application.model.DocumentMetadata;
 import com.rubenmarin.documentservice.infrastructure.config.AwsProperties;
@@ -15,7 +15,6 @@ import org.testcontainers.localstack.LocalStackContainer;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CreateBucketRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
-import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import java.io.ByteArrayInputStream;
@@ -46,7 +45,6 @@ class S3StorageAdapterIntegrationTest {
                         .bucket(BUCKET)
                         .build()
         );
-
         s3StorageAdapter = new S3StorageAdapter(s3Client, properties);
     }
 
@@ -59,13 +57,11 @@ class S3StorageAdapterIntegrationTest {
 
     @Test
     void shouldUploadAndStoreDocumentInS3() {
-
         // Given
         String key = "documents/123/invoice.txt";
         String contentType = "text/plain";
 
         byte[] originalContent = "Test document stored in S3".getBytes(StandardCharsets.UTF_8);
-
         // When
         s3StorageAdapter.upload(
                 key,
@@ -73,7 +69,6 @@ class S3StorageAdapterIntegrationTest {
                 originalContent.length,
                 new ByteArrayInputStream(originalContent)
         );
-
         // Then
         GetObjectRequest request = GetObjectRequest.builder()
                 .bucket(BUCKET)
@@ -87,13 +82,11 @@ class S3StorageAdapterIntegrationTest {
 
     @Test
     void shouldDownloadDocumentFromS3() throws IOException {
-
         // Given
         String key = "documents/" + UUID.randomUUID() + "/invoice.pdf";
         String contentType = "application/pdf";
 
-        byte[] expectedContent =
-                "Integration test document".getBytes(StandardCharsets.UTF_8);
+        byte[] expectedContent = "Integration test document".getBytes(StandardCharsets.UTF_8);
 
         s3StorageAdapter.upload(
                 key,
@@ -101,10 +94,8 @@ class S3StorageAdapterIntegrationTest {
                 expectedContent.length,
                 new ByteArrayInputStream(expectedContent)
         );
-
         // When
         try (DocumentContent document = s3StorageAdapter.download(key)) {
-
             // Then
             Assertions.assertEquals(contentType, document.getContentType());
             Assertions.assertEquals(expectedContent.length, document.getContentLength());
@@ -114,29 +105,24 @@ class S3StorageAdapterIntegrationTest {
 
     @Test
     void shouldFailWhenDocumentDoesNotExist() {
-
         // Given
         String key = "documents/" + UUID.randomUUID() + "/nonexistent.pdf";
-
         // When
-        NoSuchKeyException exception = Assertions.assertThrows(
-                NoSuchKeyException.class,
+        DocumentNotFoundException exception = Assertions.assertThrows(
+                DocumentNotFoundException.class,
                 () -> s3StorageAdapter.download(key)
         );
-
         // Then
-        Assertions.assertEquals(404, exception.statusCode());
+        assertDocumentNotFoundException(key, exception);
     }
 
     @Test
     void shouldRetrieveDocumentMetadataFromS3() {
-
         // Given
         String key = "documents/" + UUID.randomUUID() + "/invoice.pdf";
         String contentType = "application/pdf";
 
-        byte[] data = "Integration test document"
-                .getBytes(StandardCharsets.UTF_8);
+        byte[] data = "Integration test document".getBytes(StandardCharsets.UTF_8);
 
         s3StorageAdapter.upload(
                 key,
@@ -144,10 +130,8 @@ class S3StorageAdapterIntegrationTest {
                 data.length,
                 new ByteArrayInputStream(data)
         );
-
         // When
         DocumentMetadata metadata = s3StorageAdapter.getMetadata(key);
-
         // Then
         Assertions.assertEquals(key, metadata.key());
         Assertions.assertEquals(contentType, metadata.contentType());
@@ -160,30 +144,31 @@ class S3StorageAdapterIntegrationTest {
 
     @Test
     void shouldFailWhenRetrievingMetadataOfNonexistentDocument() {
-
         // Given
         String key = "documents/" + UUID.randomUUID() + "/nonexistent.pdf";
-
         // When
-        S3Exception exception = Assertions.assertThrows(
-                S3Exception.class,
+        DocumentNotFoundException exception = Assertions.assertThrows(
+                DocumentNotFoundException.class,
                 () -> s3StorageAdapter.getMetadata(key)
         );
-
         // Then
-        Assertions.assertEquals(404, exception.statusCode());
+        assertDocumentNotFoundException(key, exception);
     }
 
     @Test
     void shouldDeleteDocumentFromS3() {
-
         // Given
         String key = "documents/" + UUID.randomUUID() + "/invoice.pdf";
         String contentType = "application/pdf";
 
         byte[] data = "Integration test document".getBytes(StandardCharsets.UTF_8);
 
-        s3StorageAdapter.upload(key, contentType, data.length, new ByteArrayInputStream(data));
+        s3StorageAdapter.upload(
+                key,
+                contentType,
+                data.length,
+                new ByteArrayInputStream(data)
+        );
 
         DocumentMetadata metadata = s3StorageAdapter.getMetadata(key);
 
@@ -193,35 +178,44 @@ class S3StorageAdapterIntegrationTest {
         s3StorageAdapter.delete(key);
 
         // Then
-        S3Exception exception = Assertions.assertThrows(
-                S3Exception.class,
+        DocumentNotFoundException exception = Assertions.assertThrows(
+                DocumentNotFoundException.class,
                 () -> s3StorageAdapter.getMetadata(key)
         );
 
-        Assertions.assertEquals(404, exception.statusCode());
+        assertDocumentNotFoundException(key, exception);
     }
 
     @Test
     void shouldDeleteDocumentIdempotently() {
-
         // Given
         String key = "documents/" + UUID.randomUUID() + "/invoice.pdf";
         String contentType = "application/pdf";
 
         byte[] data = "Integration test document".getBytes(StandardCharsets.UTF_8);
 
-        s3StorageAdapter.upload(key, contentType, data.length, new ByteArrayInputStream(data));
-
+        s3StorageAdapter.upload(
+                key,
+                contentType,
+                data.length,
+                new ByteArrayInputStream(data)
+        );
         // When & Then
         Assertions.assertDoesNotThrow(() -> s3StorageAdapter.delete(key));
         Assertions.assertDoesNotThrow(() -> s3StorageAdapter.delete(key));
         Assertions.assertDoesNotThrow(() -> s3StorageAdapter.delete(key));
 
-        S3Exception exception = Assertions.assertThrows(
-                S3Exception.class,
+        DocumentNotFoundException exception = Assertions.assertThrows(
+                DocumentNotFoundException.class,
                 () -> s3StorageAdapter.getMetadata(key)
         );
 
-        Assertions.assertEquals(404, exception.statusCode());
+        assertDocumentNotFoundException(key, exception);
+    }
+
+    private void assertDocumentNotFoundException(String key, DocumentNotFoundException exception) {
+        Assertions.assertEquals("Document not found: " + key, exception.getMessage());
+        S3Exception cause = Assertions.assertInstanceOf(S3Exception.class, exception.getCause());
+        Assertions.assertEquals(404, cause.statusCode());
     }
 }
