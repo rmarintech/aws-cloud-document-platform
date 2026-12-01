@@ -2,6 +2,7 @@ package com.rubenmarin.documentservice.application.service;
 
 import com.rubenmarin.documentservice.application.model.DocumentContent;
 import com.rubenmarin.documentservice.application.model.DocumentMetadata;
+import com.rubenmarin.documentservice.application.port.in.DeleteDocumentUseCase;
 import com.rubenmarin.documentservice.application.port.in.DownloadDocumentUseCase;
 import com.rubenmarin.documentservice.application.port.in.GetDocumentMetadataUseCase;
 import com.rubenmarin.documentservice.application.port.in.UploadDocumentUseCase;
@@ -12,7 +13,7 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStream;
 import java.util.UUID;
 
-public class DocumentService implements UploadDocumentUseCase, DownloadDocumentUseCase, GetDocumentMetadataUseCase {
+public class DocumentService implements UploadDocumentUseCase, DownloadDocumentUseCase, GetDocumentMetadataUseCase, DeleteDocumentUseCase {
 
 
     private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
@@ -43,5 +44,11 @@ public class DocumentService implements UploadDocumentUseCase, DownloadDocumentU
     public DocumentMetadata getMetadata(String key) {
         log.info("Retrieving document metadata: {}", key);
         return documentStoragePort.getMetadata(key);
+    }
+
+    @Override
+    public void delete(String key) {
+        log.info("Deleting document: {}", key);
+        documentStoragePort.delete(key);
     }
 }

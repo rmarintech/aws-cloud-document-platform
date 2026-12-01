@@ -2,6 +2,7 @@ package com.rubenmarin.documentservice.infrastructure.adapter.in;
 
 import com.rubenmarin.documentservice.application.model.DocumentContent;
 import com.rubenmarin.documentservice.application.model.DocumentMetadata;
+import com.rubenmarin.documentservice.application.port.in.DeleteDocumentUseCase;
 import com.rubenmarin.documentservice.application.port.in.DownloadDocumentUseCase;
 import com.rubenmarin.documentservice.application.port.in.GetDocumentMetadataUseCase;
 import com.rubenmarin.documentservice.application.port.in.UploadDocumentUseCase;
@@ -45,6 +46,9 @@ class DocumentControllerTest {
     @Mock
     private GetDocumentMetadataUseCase getDocumentMetadataUseCase;
 
+    @Mock
+    private DeleteDocumentUseCase deleteDocumentUseCase;
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -53,7 +57,8 @@ class DocumentControllerTest {
         DocumentController documentController = new DocumentController(
                 uploadDocumentUseCase,
                 downloadDocumentUseCase,
-                getDocumentMetadataUseCase
+                getDocumentMetadataUseCase,
+                deleteDocumentUseCase
         );
 
         mockMvc = MockMvcBuilders
@@ -298,4 +303,25 @@ class DocumentControllerTest {
         Mockito.verifyNoInteractions(getDocumentMetadataUseCase);
     }
 
+    @Test
+    void shouldDeleteDocumentSuccessfully() throws Exception {
+
+        // When & Then
+        mockMvc.perform(MockMvcRequestBuilders.delete("/api/v1/documents").param("key", DOCUMENT_KEY))
+                .andExpect(MockMvcResultMatchers.status().isNoContent())
+                .andExpect(MockMvcResultMatchers.content().string(""));
+
+        Mockito.verify(deleteDocumentUseCase, Mockito.times(1))
+                .delete(DOCUMENT_KEY);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenDeleteKeyIsMissing() throws Exception {
+
+        // When & Then
+        mockMvc.perform(MockMvcRequestBuilders.delete("/api/v1/documents"))
+                .andExpect(MockMvcResultMatchers.status().isBadRequest());
+
+        Mockito.verifyNoInteractions(deleteDocumentUseCase);
+    }
 }

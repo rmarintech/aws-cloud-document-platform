@@ -271,4 +271,65 @@ class S3StorageAdapterTest {
         Mockito.verify(s3Client, Mockito.times(1))
                 .headObject(Mockito.any(HeadObjectRequest.class));
     }
+
+    @Test
+    void shouldDeleteDocumentFromS3() {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+
+        DeleteObjectResponse.Builder responseBuilder = DeleteObjectResponse.builder();
+
+        responseBuilder.sdkHttpResponse(
+                SdkHttpResponse.builder()
+                        .statusCode(204)
+                        .build()
+        );
+
+        DeleteObjectResponse response = responseBuilder.build();
+
+        Mockito.when(s3Client.deleteObject(Mockito.any(DeleteObjectRequest.class)))
+                .thenReturn(response);
+
+        // When
+        s3StorageAdapter.delete(key);
+
+        // Then
+        ArgumentCaptor<DeleteObjectRequest> requestCaptor = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+
+        Mockito.verify(s3Client, Mockito.times(1))
+                .deleteObject(requestCaptor.capture());
+
+        DeleteObjectRequest request = requestCaptor.getValue();
+
+        Assertions.assertEquals(BUCKET, request.bucket());
+        Assertions.assertEquals(key, request.key());
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenS3DeleteFails() {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+
+        S3Exception exception = Mockito.mock(S3Exception.class);
+
+        Mockito.when(exception.statusCode()).thenReturn(403);
+
+        Mockito.when(s3Client.deleteObject(Mockito.any(DeleteObjectRequest.class)))
+                .thenThrow(exception);
+
+        // When
+        S3Exception result = Assertions.assertThrows(
+                S3Exception.class,
+                () -> s3StorageAdapter.delete(key)
+        );
+
+        // Then
+        Assertions.assertSame(exception, result);
+        Assertions.assertEquals(403, result.statusCode());
+
+        Mockito.verify(s3Client, Mockito.times(1))
+                .deleteObject(Mockito.any(DeleteObjectRequest.class));
+    }
 }

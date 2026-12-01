@@ -173,4 +173,55 @@ class S3StorageAdapterIntegrationTest {
         // Then
         Assertions.assertEquals(404, exception.statusCode());
     }
+
+    @Test
+    void shouldDeleteDocumentFromS3() {
+
+        // Given
+        String key = "documents/" + UUID.randomUUID() + "/invoice.pdf";
+        String contentType = "application/pdf";
+
+        byte[] data = "Integration test document".getBytes(StandardCharsets.UTF_8);
+
+        s3StorageAdapter.upload(key, contentType, data.length, new ByteArrayInputStream(data));
+
+        DocumentMetadata metadata = s3StorageAdapter.getMetadata(key);
+
+        Assertions.assertEquals(key, metadata.key());
+
+        // When
+        s3StorageAdapter.delete(key);
+
+        // Then
+        S3Exception exception = Assertions.assertThrows(
+                S3Exception.class,
+                () -> s3StorageAdapter.getMetadata(key)
+        );
+
+        Assertions.assertEquals(404, exception.statusCode());
+    }
+
+    @Test
+    void shouldDeleteDocumentIdempotently() {
+
+        // Given
+        String key = "documents/" + UUID.randomUUID() + "/invoice.pdf";
+        String contentType = "application/pdf";
+
+        byte[] data = "Integration test document".getBytes(StandardCharsets.UTF_8);
+
+        s3StorageAdapter.upload(key, contentType, data.length, new ByteArrayInputStream(data));
+
+        // When & Then
+        Assertions.assertDoesNotThrow(() -> s3StorageAdapter.delete(key));
+        Assertions.assertDoesNotThrow(() -> s3StorageAdapter.delete(key));
+        Assertions.assertDoesNotThrow(() -> s3StorageAdapter.delete(key));
+
+        S3Exception exception = Assertions.assertThrows(
+                S3Exception.class,
+                () -> s3StorageAdapter.getMetadata(key)
+        );
+
+        Assertions.assertEquals(404, exception.statusCode());
+    }
 }

@@ -229,4 +229,45 @@ class DocumentServiceTest {
                 .getMetadata(key);
     }
 
+    @Test
+    void shouldDeleteDocumentSuccessfully() {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+
+        // When
+        documentService.delete(key);
+
+        // Then
+        Mockito.verify(documentStoragePort, Mockito.times(1))
+                .delete(key);
+    }
+
+    @Test
+    void shouldPropagateExceptionWhenDeleteFails() {
+
+        // Given
+        String key = "documents/123/invoice.pdf";
+
+        RuntimeException expectedException =                new RuntimeException("Error deleting document");
+
+        Mockito.doThrow(expectedException)
+                .when(documentStoragePort)
+                .delete(key);
+
+        // When
+        RuntimeException actualException = Assertions.assertThrows(
+                RuntimeException.class,
+                () -> documentService.delete(key)
+        );
+
+        // Then
+        Assertions.assertSame(expectedException, actualException);
+
+        Mockito.verify(documentStoragePort, Mockito.times(1))
+                .delete(key);
+    }
+
+
+
 }

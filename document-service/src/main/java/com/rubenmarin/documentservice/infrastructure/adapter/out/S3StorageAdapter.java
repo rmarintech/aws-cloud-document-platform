@@ -100,4 +100,19 @@ public class S3StorageAdapter implements DocumentStoragePort {
 
         return documentMetadata;
     }
+
+    @Override
+    public void delete(String key) {
+
+        String bucket = awsProperties.s3().bucket();
+
+        DeleteObjectRequest deleteObjectRequest = DeleteObjectRequest.builder()
+                .bucket(bucket)
+                .key(key)
+                .build();
+
+        DeleteObjectResponse deleteObjectResponse =   s3Client.deleteObject(deleteObjectRequest);
+
+        log.info("Deleted document bucket={}, key={} ", bucket,  key);
+    }
 }

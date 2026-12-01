@@ -16,4 +16,5 @@ public interface DocumentStoragePort {
 
     DocumentMetadata getMetadata(String key);
 
+    void delete(String key);
 }

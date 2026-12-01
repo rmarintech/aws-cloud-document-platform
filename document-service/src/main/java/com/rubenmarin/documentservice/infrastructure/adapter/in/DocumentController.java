@@ -2,6 +2,7 @@ package com.rubenmarin.documentservice.infrastructure.adapter.in;
 
 import com.rubenmarin.documentservice.application.model.DocumentContent;
 import com.rubenmarin.documentservice.application.model.DocumentMetadata;
+import com.rubenmarin.documentservice.application.port.in.DeleteDocumentUseCase;
 import com.rubenmarin.documentservice.application.port.in.DownloadDocumentUseCase;
 import com.rubenmarin.documentservice.application.port.in.GetDocumentMetadataUseCase;
 import com.rubenmarin.documentservice.application.port.in.UploadDocumentUseCase;
@@ -29,18 +30,29 @@ public class DocumentController {
     private final UploadDocumentUseCase uploadDocumentUseCase;
     private final DownloadDocumentUseCase downloadDocumentUseCase;
     private final GetDocumentMetadataUseCase getDocumentMetadataUseCase;
+    private final DeleteDocumentUseCase deleteDocumentUseCase;
 
     public DocumentController(
             UploadDocumentUseCase uploadDocumentUseCase,
             DownloadDocumentUseCase downloadDocumentUseCase,
-            GetDocumentMetadataUseCase getDocumentMetadataUseCase) {
+            GetDocumentMetadataUseCase getDocumentMetadataUseCase,
+            DeleteDocumentUseCase deleteDocumentUseCase) {
         this.uploadDocumentUseCase = uploadDocumentUseCase;
         this.downloadDocumentUseCase = downloadDocumentUseCase;
         this.getDocumentMetadataUseCase = getDocumentMetadataUseCase;
+        this.deleteDocumentUseCase = deleteDocumentUseCase;
+    }
+
+    @DeleteMapping
+    public ResponseEntity<Void> deleteDocument(@RequestParam("key") String key) {
+        deleteDocumentUseCase.delete(key);
+
+        return ResponseEntity.noContent().build();
+
     }
 
     @GetMapping("/metadata")
-    public ResponseEntity<DocumentMetadata> getMetadataDocument(@RequestParam("key") String key ) {
+    public ResponseEntity<DocumentMetadata> getMetadataDocument(@RequestParam("key") String key) {
         DocumentMetadata documentMetadata = getDocumentMetadataUseCase.getMetadata(key);
 
         return ResponseEntity.ok()
