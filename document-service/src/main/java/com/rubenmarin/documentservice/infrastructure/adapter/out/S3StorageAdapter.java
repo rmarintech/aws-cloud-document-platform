@@ -4,6 +4,7 @@ import com.rubenmarin.documentservice.application.model.DocumentContent;
 import com.rubenmarin.documentservice.application.model.DocumentMetadata;
 import com.rubenmarin.documentservice.application.port.out.DocumentStoragePort;
 import com.rubenmarin.documentservice.infrastructure.adapter.out.exception.S3ExceptionTranslator;
+import com.rubenmarin.documentservice.infrastructure.adapter.out.exception.S3OperationExecutor;
 import com.rubenmarin.documentservice.infrastructure.config.AwsProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,7 +43,7 @@ public class S3StorageAdapter implements DocumentStoragePort {
 
         RequestBody requestBody = RequestBody.fromInputStream(content, contentLength);
 
-        PutObjectResponse putObjectResponse = executeS3Operation(
+        PutObjectResponse putObjectResponse = S3OperationExecutor.executeS3Operation(
                 "PutObject",
                 key,
                 () -> s3Client.putObject(putObjectRequest, requestBody)
@@ -69,7 +70,7 @@ public class S3StorageAdapter implements DocumentStoragePort {
                 .key(key)
                 .build();
 
-        ResponseInputStream<GetObjectResponse> responseInputStream = executeS3Operation(
+        ResponseInputStream<GetObjectResponse> responseInputStream = S3OperationExecutor.executeS3Operation(
                 "GetObject",
                 key,
                 () -> s3Client.getObject(getObjectRequest)
@@ -99,7 +100,7 @@ public class S3StorageAdapter implements DocumentStoragePort {
                 .key(key)
                 .build();
 
-        HeadObjectResponse headObjectResponse = executeS3Operation(
+        HeadObjectResponse headObjectResponse = S3OperationExecutor.executeS3Operation(
                 "HeadObject",
                 key,
                 () -> s3Client.headObject(headObjectRequest)
@@ -127,23 +128,12 @@ public class S3StorageAdapter implements DocumentStoragePort {
                 .key(key)
                 .build();
 
-        DeleteObjectResponse deleteObjectResponse = executeS3Operation(
+        DeleteObjectResponse deleteObjectResponse = S3OperationExecutor.executeS3Operation(
                 "DeleteObject",
                 key,
                 () -> s3Client.deleteObject(deleteObjectRequest)
         );
 
         log.info("Deleted document bucket={}, key={} ", bucket, key);
-    }
-
-    /**
-     * Traducción de excepciones centralizada sin duplicar bloque try-catch.
-     */
-    private <T> T executeS3Operation(String operation, String key, Supplier<T> action) {
-        try {
-            return action.get();
-        } catch (SdkException exception) {
-            throw S3ExceptionTranslator.translate(operation, key, exception);
-        }
     }
 }
